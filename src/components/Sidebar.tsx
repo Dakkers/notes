@@ -30,42 +30,44 @@ const linkStateVars = {
 
 export function Sidebar() {
   return (
-    <Flex
-      render={<aside />}
-      direction="column"
+    <aside
       style={{
         width: "15rem",
         flexShrink: 0,
-        alignSelf: "flex-start",
-        position: "sticky",
-        top: 0,
-        height: "100vh",
+        contain: "size",
         backgroundColor: surface.bgc,
         color: surface.text,
         borderRight: `1px solid ${surface.border}`,
       }}
     >
-      {/* The note list can outgrow the viewport, so it lives in a ScrollArea that
-          fills the sticky aside (min-height:0 lets the flex child actually shrink). */}
-      <ScrollArea aria-label="Notes" style={{ flex: 1, minHeight: 0 }}>
-        {/* px is 2 (not 4) so a link's full-width hover/selected fill sits just
-            inside the aside edge; the link's own padding restores the text inset. */}
-        <Flex direction="column" gap="1" px="2" py="6" style={linkStateVars}>
-          {/* One entry per `.demo` file, linking to its page. `title` is the filename
-              minus its Zettelkasten id; `slug` is the `/notes/$slug` route key. The
-              Link *is* the Text element, so the whole padded row is the click target. */}
-          {sortedNotes.map((note) => (
-            <Text
-              key={note.fileName}
-              size="sm"
-              className="sidebar-link"
-              render={<Link to="/notes/$slug" params={{ slug: note.slug }} />}
-            >
-              {note.title}
-            </Text>
-          ))}
-        </Flex>
-      </ScrollArea>
-    </Flex>
+      {/* The aside stretches to the row so its background and border span the page.
+          The sticky panel inside is capped at the viewport height *and* the row
+          height, so a short page never grows a scrollbar from the panel alone.
+          `contain: size` keeps the long note list from sizing the row — the
+          main content alone decides how tall the page is. */}
+      <Flex direction="column" style={{ position: "sticky", top: 0, height: "min(100vh, 100%)" }}>
+        {/* The note list can outgrow the viewport, so it lives in a ScrollArea that
+            fills the sticky panel (min-height:0 lets the flex child actually shrink). */}
+        <ScrollArea aria-label="Notes" style={{ flex: 1, minHeight: 0 }}>
+          {/* px is 2 (not 4) so a link's full-width hover/selected fill sits just
+              inside the aside edge; the link's own padding restores the text inset. */}
+          <Flex direction="column" gap="1" px="2" py="6" style={linkStateVars}>
+            {/* One entry per `.demo` file, linking to its page. `title` is the filename
+                minus its Zettelkasten id; `slug` is the `/notes/$slug` route key. The
+                Link *is* the Text element, so the whole padded row is the click target. */}
+            {sortedNotes.map((note) => (
+              <Text
+                key={note.fileName}
+                size="sm"
+                className="sidebar-link"
+                render={<Link to="/notes/$slug" params={{ slug: note.slug }} />}
+              >
+                {note.title}
+              </Text>
+            ))}
+          </Flex>
+        </ScrollArea>
+      </Flex>
+    </aside>
   );
 }
