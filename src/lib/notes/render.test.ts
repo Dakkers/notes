@@ -95,6 +95,18 @@ function hasKatex(tree: Root): boolean {
   return found;
 }
 
+function classes(node: Element): unknown[] {
+  return Array.isArray(node.properties?.className) ? node.properties.className : [];
+}
+
+function classCount(tree: Root, name: string): number {
+  let count = 0;
+  visit(tree, "element", (node) => {
+    if (classes(node).includes(name)) count++;
+  });
+  return count;
+}
+
 describe("createNoteRenderer math", () => {
   it("renders inline `$…$` math to KaTeX markup", () => {
     const { body } = render("The chain is $I - V$ here.\n", "Title");
@@ -117,6 +129,30 @@ describe("createNoteRenderer math", () => {
       }
     });
     expect(display).toBe(true);
+  });
+
+  it("renders single-line `$$…$$` on its own as a display block", () => {
+    const { body } = render("Before:\n\n$$\\frac{F}{C}$$\n\nAfter.\n", "Title");
+    expect(classCount(body, "katex-display")).toBe(1);
+    let inParagraph = false;
+    visit(body, "element", (node) => {
+      if (node.tagName !== "p") return;
+      visit(node, "element", (child) => {
+        if (classes(child).includes("katex-display")) inParagraph = true;
+      });
+    });
+    expect(inParagraph).toBe(false);
+  });
+
+  it("renders single-line `$$…$$` amid text in display mode", () => {
+    const { body } = render("The chord $$\\frac{F}{C}$$ is a polychord.\n", "Title");
+    expect(classCount(body, "katex-display")).toBe(1);
+  });
+
+  it("keeps single-dollar `$…$` math inline", () => {
+    const { body } = render("The chord $\\frac{F}{C}$ here.\n", "Title");
+    expect(hasKatex(body)).toBe(true);
+    expect(classCount(body, "katex-display")).toBe(0);
   });
 
   it("leaves `$`-delimited math out of `[[wikilink]]` handling", () => {
