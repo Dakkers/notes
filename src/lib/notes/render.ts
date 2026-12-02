@@ -191,6 +191,55 @@ function titleCase(type: string): string {
 }
 
 /**
+ * Render single-line `$$…$$` as display math, as Obsidian does. remark-math only
+ * treats `$$` as a block when its fences sit on their own lines; otherwise it
+ * yields inline math. A paragraph holding only such a span becomes a math block.
+ * A span amid other text renders in display mode in place.
+ */
+function remarkDisplayMath() {
+  return (tree: Root, file: VFile) => {
+    const source = String(file.value);
+    const isDoubleDollar = (node: Nodes): boolean => {
+      const start = node.position?.start.offset;
+      return start !== undefined && source.startsWith("$$", start);
+    };
+    visit(tree, "paragraph", (node, index, parent) => {
+      if (parent === undefined || index === undefined) return;
+      const content = node.children.filter(
+        (child) => !(child.type === "text" && child.value.trim() === ""),
+      );
+      const [only] = content;
+      if (content.length === 1 && only.type === "inlineMath" && isDoubleDollar(only)) {
+        parent.children[index] = {
+          type: "math",
+          value: only.value,
+          position: node.position,
+          data: {
+            hName: "pre",
+            hChildren: [
+              {
+                type: "element",
+                tagName: "code",
+                properties: { className: ["language-math", "math-display"] },
+                children: [{ type: "text", value: only.value }],
+              },
+            ],
+          },
+        };
+        return SKIP;
+      }
+      for (const child of node.children) {
+        if (child.type !== "inlineMath" || !isDoubleDollar(child)) continue;
+        child.data = {
+          ...child.data,
+          hProperties: { className: ["language-math", "math-display"] },
+        };
+      }
+    });
+  };
+}
+
+/**
  * Expand Obsidian callouts — a blockquote whose first line is `[!type]` — into a
  * styled card. The optional fold sign makes it collapsible: `+` open, `-` closed;
  * those become a native `<details>`/`<summary>` (so collapsing needs no client
@@ -488,6 +537,7 @@ export function createNoteRenderer(
     // Parse `$…$` / `$$…$$` into math nodes before the text-node transforms below,
     // so a `$`-delimited expression is never mistaken for prose or a `[[wikilink]]`.
     .use(remarkMath)
+    .use(remarkDisplayMath)
     // Turn `> [!type]` blockquotes into callout cards before the text-node passes
     // below, which still reach the `[[wikilinks]]`/`$math$` inside a callout.
     .use(remarkCallouts)
